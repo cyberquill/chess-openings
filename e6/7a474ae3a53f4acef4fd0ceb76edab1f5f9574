@@ -1,0 +1,152 @@
+src/data/openings/queens-gambit.ts
+  s_f07ecdf846cf4e::t_b0d1c05df2ef7e 1-257
+src/data/openings/scandinavian.ts
+  s_bbfe85b4ec9e83::t_79cb5ef23b68cd 1-229
+src/data/types.ts
+  s_8ff4717a1ed86c::t_f554cbb70393b6 1-113
+  s_8ff4717a1ed86c::t_dec9425131ddd3 114-116
+src/data/openings/italian.ts
+  s_01a1e6b77969e9::t_1a851157f5a818 1-214,216-217,220-248,250-261
+  s_01a1e6b77969e9::t_3dd99d423fd72c 249
+  s_01a1e6b77969e9::t_e416c8b2ba09e1 215,218-219
+src/data/openings/caro-kann.ts
+  s_bbfe85b4ec9e83::t_f104260f3a886a 1-262
+src/data/openings/scotch.ts
+  s_01a1e6b77969e9::t_bcb0cb7de03a0e 1-267
+src/data/openings/qgd.ts
+  s_4e62313bb7917a::t_8e1940ec7f4c4b 244
+  s_4e62313bb7917a::t_af2a9548f70b6c 1-243,245-250
+src/data/openings/london.ts
+  s_f07ecdf846cf4e::t_b6a070989c2ea2 1-258
+src/data/index.ts
+  s_8ff4717a1ed86c::t_604ea177e235af 1-23
+  s_8ff4717a1ed86c::t_9358c23ad29d05 24-61
+src/data/openings/kings-indian.ts
+  s_4e62313bb7917a::t_22f5b3a5182220 1-239,243-272,274-275,277-284
+  s_4e62313bb7917a::t_a715e5457880d0 273
+  s_4e62313bb7917a::t_0e850b99b1238d 276
+  s_4e62313bb7917a::t_47f42bdce0084a 240-242
+tests/content.test.ts
+  s_8ff4717a1ed86c::t_1376403e6e8a5c 1-106,112,114
+  s_8ff4717a1ed86c::t_308f13be85bc44 107-111,113,115-122
+.github/workflows/pages.yml
+  s_8ff4717a1ed86c::t_2a6a7536fe3543 1-40
+.gitignore
+  s_8ff4717a1ed86c::t_7928a7ef11a07c 1-5
+LICENSE
+  s_8ff4717a1ed86c::t_1d8dbd43f26c8f 1-674
+README.md
+  s_8ff4717a1ed86c::t_f282c659667aa4 1-54
+e2e/app.spec.ts
+  s_8ff4717a1ed86c::t_a2f28987fdb451 1-82
+index.html
+  s_8ff4717a1ed86c::t_aa9a43ce99ee32 1-45
+package-lock.json
+  s_8ff4717a1ed86c::t_78d53b88e96b92 1-2216
+package.json
+  s_8ff4717a1ed86c::t_68f22745cf770b 1-29
+playwright.config.ts
+  s_8ff4717a1ed86c::t_44a2c753fa50d6 1-12
+public/evals.json
+  s_8ff4717a1ed86c::t_e2cb0b27b601d3 1
+scripts/build-evals.ts
+  s_8ff4717a1ed86c::t_5b7a4537761b13 1-101
+src/board/board.ts
+  s_8ff4717a1ed86c::t_371ce3ed78d089 1-176
+src/board/eval.ts
+  s_8ff4717a1ed86c::t_4cba1e584122c1 1-68
+src/board/evalbar.ts
+  s_8ff4717a1ed86c::t_c453a78daac710 1-51
+src/board/sound.ts
+  s_8ff4717a1ed86c::t_798b759b7a2a57 1-45
+src/chess/describe.ts
+  s_8ff4717a1ed86c::t_b676d77a07914b 1-58
+src/chess/line.ts
+  s_8ff4717a1ed86c::t_a4e31e6456d715 1-35
+src/chess/sanview.ts
+  s_8ff4717a1ed86c::t_a59957730be410 1-22
+src/lib/dom.ts
+  s_8ff4717a1ed86c::t_7280c6054bf1b5 1-43
+src/lib/mastery.ts
+  s_8ff4717a1ed86c::t_5aa05265a9fc14 1-14
+src/lib/progress.ts
+  s_8ff4717a1ed86c::t_448ae556d751dc 1-52
+src/main.ts
+  s_8ff4717a1ed86c::t_ce66be71ec47a7 1-75
+src/router.ts
+  s_8ff4717a1ed86c::t_4a90db5d4b2aea 1-16
+src/styles/main.css
+  s_8ff4717a1ed86c::t_c4002771aa7d87 1-363
+src/views/home.ts
+  s_8ff4717a1ed86c::t_c7aa8be1214282 1-79
+src/views/notation.ts
+  s_8ff4717a1ed86c::t_9305d45ae45100 1-144
+src/views/plan.ts
+  s_8ff4717a1ed86c::t_96241d8443a9fb 1-68
+src/views/study/context.ts
+  s_8ff4717a1ed86c::t_9e31fe52ad3575 1-25
+src/views/study/game.ts
+  s_8ff4717a1ed86c::t_637d21d25291e9 1-148
+src/views/study/ideas.ts
+  s_8ff4717a1ed86c::t_57f5b45d644529 1-60
+src/views/study/index.ts
+  s_8ff4717a1ed86c::t_5921cad094330d 1-131
+src/views/study/lines.ts
+  s_8ff4717a1ed86c::t_89e5860074460e 1-329
+src/views/study/movelist.ts
+  s_8ff4717a1ed86c::t_f590b7d9801acd 1-53
+src/views/study/tactics.ts
+  s_8ff4717a1ed86c::t_596f0ee99abd0c 1-149
+tsconfig.json
+  s_f07ecdf846cf4e::t_6d5d105ba86fc4 1-16
+vite.config.ts
+  s_f07ecdf846cf4e::t_de24090e8dfcd0 1-6
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e67a474ae3a53f4acef4fd0ceb76edab1f5f9574",
+  "prompts": {},
+  "sessions": {
+    "s_01a1e6b77969e9": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "1b2ac6eb-dfe1-4026-8f77-ec3ecbf8b68a",
+        "model": "unknown"
+      },
+      "human_author": "Brijgopal Bharadwaj <brijgopalbharadwaj1999@gmail.com>"
+    },
+    "s_4e62313bb7917a": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "660b8b8e-032e-4170-88ae-1bd28b438607",
+        "model": "unknown"
+      },
+      "human_author": "Brijgopal Bharadwaj <brijgopalbharadwaj1999@gmail.com>"
+    },
+    "s_8ff4717a1ed86c": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "d7f139b7-2a4e-4c82-aaa2-ed6aa35bb92b",
+        "model": "customendpoint/Circuit (dev)/circuit-opus-5-5-1m"
+      },
+      "human_author": "Brijgopal Bharadwaj <brijgopalbharadwaj1999@gmail.com>"
+    },
+    "s_bbfe85b4ec9e83": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "b89a7c34-e51d-4996-82f4-d3d2be7dac69",
+        "model": "unknown"
+      },
+      "human_author": "Brijgopal Bharadwaj <brijgopalbharadwaj1999@gmail.com>"
+    },
+    "s_f07ecdf846cf4e": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "ff90dbea-25f0-4ffc-a6f6-c97b2dc28119",
+        "model": "unknown"
+      },
+      "human_author": "Brijgopal Bharadwaj <brijgopalbharadwaj1999@gmail.com>"
+    }
+  }
+}
