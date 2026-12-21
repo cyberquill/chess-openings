@@ -153,6 +153,11 @@ export class Board {
     if (sound) playSound(move);
   }
 
+  /** Scrolls the board into view if a button below it (stacked mobile layout) pushed it off-screen. */
+  reveal(): void {
+    this.el.scrollIntoView({ block: 'nearest' });
+  }
+
   flip(): void {
     this.cg.toggleOrientation();
   }

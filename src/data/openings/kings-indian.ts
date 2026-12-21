@@ -63,8 +63,8 @@ const o: Opening = {
       name: 'London vs KID (2.Bf4 / 2.Nf3 + 3.Bf4)',
       summary: [
         'Very common at club level: White plays bishop f4, e3, knight f3, bishop d3 or e2',
-        'Same setup for you: g6, bishop g7, castle, d6, knight d7, then the e-pawn two squares',
-        'Watch for the e5-e4 pawn fork if White\'s bishop is on d3 and knight on f3',
+        'Same setup for you: g6, bishop g7, castle, d6, knight to c6, then the e-pawn two squares',
+        'White\'s bishop on f4 is the target: ...e5 hits it and the d4 pawn at once, so White must decide',
       ],
       moves: [
         { san: 'd4' },
@@ -78,11 +78,11 @@ const o: Opening = {
         { san: 'Be2', note: 'Modest development.' },
         { san: 'd6', note: 'Prepare the e5 push.', arrows: ['e7e5'] },
         { san: 'O-O', note: 'White castles.' },
-        { san: 'Nbd7', note: 'Second supporter of e5.', arrows: ['d7e5', 'd6e5'] },
+        { san: 'Nc6', note: 'Knight attacks d4 and supports the ...e5 strike. It is one of the engine\'s top two choices here.', arrows: ['c6d4:red', 'c6e5'] },
         { san: 'h3', note: 'White makes a retreat square for the bishop on h2.' },
         { san: 'e5', note: 'Strike! Hit d4 and the bishop at the same time.', arrows: ['e5f4', 'e5d4'] },
         { san: 'Bh2', note: 'Bishop steps back and keeps pressure on e5.', arrows: ['h2e5:red'] },
-        { san: 'Qe7', note: 'Protect e5; next rook to e8. If d4 takes e5, take back with the pawn: full equality.', arrows: ['f8e8'] },
+        { san: 'exd4', note: 'Take on d4: if White recaptures with the pawn, your pieces are active and the game is equal; the bishop on h2 has nothing to bite on.', arrows: ['e5d4'] },
       ],
     },
     {
@@ -90,7 +90,8 @@ const o: Opening = {
       name: 'Sämisch (5.f3)',
       summary: [
         'White protects e4 with the f-pawn and often castles queenside to attack your king',
-        'Strike back with e5; if White locks with d5, knight to h5 and f-pawn two squares',
+        'Strike back on the queenside with ...c5 and ...Nc6; if White locks with d5, the knight jumps to e5 and you play ...e6 to open the position',
+        'Slightly worse for Black whatever you pick: the Sämisch is White\'s best try, so aim for active pieces rather than equality',
       ],
       moves: [
         { san: 'd4' },
@@ -104,11 +105,11 @@ const o: Opening = {
         { san: 'f3', note: 'White guards e4 with a pawn and plans bishop e3, queen d2, maybe h4-h5.', arrows: ['f3e4'] },
         { san: 'O-O', note: 'Castle anyway: your king is safe and the attack has not started.' },
         { san: 'Be3', note: 'Bishop and queen will line up against h6.', arrows: ['e3h6:red'] },
-        { san: 'e5', note: 'Strike the centre, the same KID idea.', arrows: ['e5d4'] },
-        { san: 'd5', note: 'White closes the centre.' },
-        { san: 'Nh5', note: 'Knight clears the way for the f-pawn and eyes f4.', arrows: ['h5f4', 'f7f5'] },
-        { san: 'Qd2', note: 'White prepares to castle queenside.' },
-        { san: 'f5', note: 'Hit e4: open the f-file for your rook and attack.', arrows: ['f5e4', 'f8f1:blue'] },
+        { san: 'c5', note: 'Strike the centre from the side: the engine\'s first choice against the Sämisch, because e5 here lets White lock the centre with d5.', arrows: ['c5d4:red'] },
+        { san: 'Nge2', note: 'White develops the knight and supports d4.' },
+        { san: 'Nc6', note: 'Second attacker on d4.', arrows: ['c6d4:red'] },
+        { san: 'd5', note: 'White closes the centre and kicks your knight.', arrows: ['d5c6:red'] },
+        { san: 'Ne5', note: 'The knight lands on a great square in the middle. Next you play ...e6 to open the position.', arrows: ['e5c4:red', 'e7e6:blue'], circles: ['e5:yellow'] },
       ],
     },
     {
@@ -200,24 +201,24 @@ const o: Opening = {
   tactics: [
     {
       title: 'e4 pawn is not protected (Nxe4 trick)',
-      moves: 'd4 Nf6 c4 g6 Nc3 Bg7 e4 d6 Nf3 O-O Be2 e5 O-O exd4 Nxd4 Re8 Bf4',
-      solution: ['Nxe4', 'Nxe4', 'Rxe4'],
+      moves: 'd4 Nf6 c4 g6 Nc3 Bg7 e4 d6 Nf3 O-O Be2 e5 O-O exd4 Nxd4 Re8 Qb3',
+      solution: ['Nxe4'],
       hint: 'Your rook on e8 and knight on f6 both hit e4. Count attackers and defenders.',
       explain: [
         'Two attackers (knight, rook) vs one defender (knight c3): the e4 pawn falls',
-        'After the rook takes back, it hits the f4 bishop and the d4 knight',
-        'The g7 bishop adds pressure on d4 down the long diagonal',
+        'If White takes the knight, your rook takes back and the d4 knight is now loose to your g7 bishop',
+        'If the white bishop defends with Bf3, your knight takes f2 and you are a pawn up with a strong attack',
       ],
     },
     {
       title: 'Long diagonal: d4 knight is overloaded',
       moves: 'd4 Nf6 c4 g6 Nc3 Bg7 e4 d6 Nf3 O-O Be2 e5 O-O Nc6 Qd2 exd4 Nxd4',
-      solution: ['Nxe4', 'Nxe4', 'Nxd4'],
+      solution: ['Nxe4'],
       hint: 'The g7 bishop looks through to d4. Grab the e4 pawn first.',
       explain: [
-        'Knight takes e4; after White takes back, your c6 knight takes the d4 knight',
-        'White cannot recapture: the queen on d4 would be taken by the g7 bishop',
-        'You win a clean pawn and your bishop rules the long diagonal',
+        'The d4 knight is attacked by your c6 knight and the g7 bishop, but guarded only by the queen',
+        'If White takes your knight, you take the d4 knight and White cannot recapture without losing the queen on the long diagonal',
+        'If White takes on c6 instead, your knight takes the queen on d2: you win a pawn and more',
       ],
     },
     {

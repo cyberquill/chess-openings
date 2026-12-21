@@ -114,8 +114,8 @@ const o: Opening = {
       id: 'blackburne-shilling',
       name: 'Blackburne Shilling trap (3...Nd4)',
       summary: [
-        'A cheap trap: if you grab e5 with the knight, the queen jumps to g5 and wins material',
-        'Do not take e5. Swap knights, castle, and you are simply better',
+        '3...Nd4 is a mistake and a cheap trap: if you grab e5 with the knight, the queen jumps to g5 and wins material',
+        'Punish it by NOT taking e5: swap knights on d4, castle, then c3 against the extra d4 pawn and you are clearly better',
       ],
       moves: [
         { san: 'e4' },
@@ -123,8 +123,8 @@ const o: Opening = {
         { san: 'Nf3' },
         { san: 'Nc6' },
         { san: 'Bc4' },
-        { san: 'Nd4', note: 'Black leaves e5 hanging on purpose: a trap.', arrows: ['f3e5:red', 'd8g5:red'], circles: ['e5:red'] },
-        { san: 'Nxd4', note: 'Swap the annoying knight off. Do NOT grab the e5 pawn.', arrows: ['f3d4'] },
+        { san: 'Nd4', note: 'MISTAKE and a trap: Black leaves e5 hanging on purpose. If the knight takes e5, ...Qg5 hits g2 and e5 together.', arrows: ['f3e5:red', 'd8g5:red'], circles: ['e5:red'] },
+        { san: 'Nxd4', note: 'Punish it: swap the annoying knight off and do NOT grab the e5 pawn. Black has wasted time and is left with an isolated pawn.', arrows: ['f3d4'] },
         { san: 'exd4', note: 'Black recaptures with a pawn.' },
         { san: 'O-O', note: 'Castle and get ready to hit the d4 pawn.', arrows: ['c2c3'] },
         { san: 'Nf6', note: 'Black attacks e4.', arrows: ['f6e4:red'] },
@@ -209,14 +209,14 @@ const o: Opening = {
       ],
     },
     {
-      title: 'Bishop sacrifice on f7 wins the g4 knight',
-      moves: 'e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 d4 Bb6 dxe5 Ng4',
-      solution: ['Bxf7+', 'Kxf7', 'Ng5+', 'Ke8', 'Qxg4'],
-      hint: 'The black knight on g4 is guarded only by the bishop on c8. Start with a check on f7.',
+      title: 'Free knight: do not rush Bxf7+',
+      moves: 'e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 d3 Nxe4',
+      solution: ['dxe4'],
+      hint: 'Black grabbed the e4 pawn with the knight. Two captures look tempting: only one wins a piece.',
       explain: [
-        'The bishop takes f7 with check and drags the king out',
-        'The knight checks from g5 and blocks the c8 bishop from guarding g4',
-        'Your queen takes the free knight: you stay a pawn up and the black king is stuck in the middle',
+        'The d3 pawn simply takes the knight: you win a whole piece for a pawn',
+        'Bxf7+ first only trades your bishop for a pawn, so material ends level: the quiet capture wins a clean piece',
+        'Before a flashy check, ask whether a quiet capture already wins material',
       ],
     },
     {

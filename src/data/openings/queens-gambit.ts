@@ -218,12 +218,12 @@ const o: Opening = {
     {
       title: 'Albin: long-diagonal mate threat',
       moves: 'd4 d5 c4 e5 dxe5 d4 Nf3 Nc6 g3 Bg4 Bg2 Qd7 O-O O-O-O Qb3 Nxe5',
-      solution: ['Nxe5', 'c6', 'Nxd7'],
+      solution: ['Nxe5'],
       hint: 'Take the knight: your knight then hits the queen, and b7 is under fire.',
       explain: [
         'Your knight takes on e5 and attacks the queen on d7',
         'The queen cannot simply move away: your queen and bishop threaten mate on b7',
-        'Black blocks with ...c6 and loses the queen',
+        'If Black blocks with ...c6, your knight simply takes the queen on d7',
       ],
     },
   ],

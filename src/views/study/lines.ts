@@ -1,4 +1,5 @@
 import type { Move } from 'chess.js';
+import type { DrawShape } from 'chessground/draw';
 import { h, clear, icon, bullets } from '../../lib/dom';
 import { describeMove, explainSan, figurine } from '../../chess/describe';
 import { replay, START_FEN, type Ply } from '../../chess/line';
@@ -8,8 +9,24 @@ import type { Line, Step } from '../../data/types';
 import type { StudyContext, Tab } from './context';
 import { renderMoveList } from './movelist';
 import { sanNode } from '../../chess/sanview';
+import { plainMove } from '../../coach/explain';
+import { coachAvatar, coachBubble, coachCard, coachFallback, coachLoading, type CardAction } from './coachcard';
+import { engineWarm, isSoftAccept, reviewPlayed, safeReplay, softAcceptBullets, splitMarks, type ReviewResult } from './review';
+import { Sandbox } from './sandbox';
+import { LinePlayer, renderVariation } from './variation';
 
 type Mode = 'watch' | 'practice';
+
+/** Coach card shown in Practice after the learner played a move that is not the book move. */
+interface DeviationCard {
+  phase: 'loading' | 'review' | 'failed';
+  before: string;
+  move: Move;
+  result?: ReviewResult;
+  soft?: boolean;
+  /** Refutation playback: plies from the position after `move`. */
+  refuting?: { plies: Ply[]; idx: number };
+}
 
 /** "Lines" tab: step through the main line and deviations (watch), or play your side from memory (practice). */
 export class LinesTab implements Tab {
@@ -22,6 +39,12 @@ export class LinesTab implements Tab {
   private autoplay?: number;
   private mistakes = 0;
   private hintLevel = 0;
+  private tries = 0;
+  private card?: DeviationCard;
+  private reviewGen = 0;
+  private greenShapes: DrawShape[] = [];
+  private sandbox?: Sandbox;
+  private readonly player = new LinePlayer(700);
 
   constructor(private ctx: StudyContext) {
     this.lines = [ctx.opening.mainLine, ...ctx.opening.deviations];
@@ -36,6 +59,9 @@ export class LinesTab implements Tab {
 
   unmount(): void {
     this.stopAuto();
+    this.player.stop();
+    this.sandbox?.dispose();
+    this.reviewGen++;
   }
 
   private get mySide(): 'w' | 'b' {
@@ -52,10 +78,17 @@ export class LinesTab implements Tab {
 
   private select(line: Line, ply = -1): void {
     this.stopAuto();
+    this.player.stop();
+    this.sandbox?.dispose();
+    this.sandbox = undefined;
+    this.card = undefined;
+    this.reviewGen++;
     this.line = line;
     this.plies = replay(line.moves.map((m) => m.san));
     this.mistakes = 0;
     this.hintLevel = 0;
+    this.tries = 0;
+    this.greenShapes = [];
     if (this.mode === 'practice') {
       this.cur = -1;
       this.ctx.setQuery({ line: line.id, mode: 'practice', ply: undefined });
@@ -79,8 +112,52 @@ export class LinesTab implements Tab {
     if (i < 0) this.ctx.show(START_FEN);
     else if (animate && i === prev + 1) this.ctx.play(p.move, p.fen, marks);
     else this.ctx.show(p.fen, p.move, marks);
-    if (this.mode === 'watch') this.ctx.setQuery({ ply: i >= 0 ? String(i + 1) : undefined });
+    if (this.mode === 'watch') {
+      this.ctx.setQuery({ ply: i >= 0 ? String(i + 1) : undefined });
+      this.ctx.board.allowMoves(i < 0 ? START_FEN : p.fen, (m) => this.onWatchMove(m));
+    }
     this.render();
+  }
+
+  // ---------- learn: "what if?" ----------
+
+  private onWatchMove(m: Move): void {
+    const next = this.plies[this.cur + 1];
+    if (next && m.san === next.move.san) {
+      this.goto(this.cur + 1);
+      playSound(m);
+      return;
+    }
+    this.stopAuto();
+    this.startSandbox(this.cur, m);
+  }
+
+  private startSandbox(baseIdx: number, m: Move, seed?: ReviewResult): void {
+    this.player.stop();
+    this.card = undefined;
+    this.reviewGen++;
+    this.sandbox?.dispose();
+    this.sandbox = new Sandbox(
+      this.ctx,
+      {
+        baseIdx,
+        baseFen: baseIdx < 0 ? START_FEN : this.plies[baseIdx].fen,
+        bookNext: this.plies[baseIdx + 1],
+        linePlies: this.plies,
+        mySide: this.mySide,
+        lineName: this.line === this.ctx.opening.mainLine ? 'Main line' : this.line.name,
+      },
+      { rerender: () => this.render(), leave: (i) => this.leaveSandbox(i) },
+    );
+    this.sandbox.begin(m, seed);
+  }
+
+  private leaveSandbox(idx: number): void {
+    this.sandbox?.dispose();
+    this.sandbox = undefined;
+    this.goto(idx);
+    this.ctx.board.reveal();
+    if (this.mode === 'practice') this.practiceAdvance();
   }
 
   // ---------- practice ----------
@@ -99,8 +176,14 @@ export class LinesTab implements Tab {
       return;
     }
     this.hintLevel = 0;
-    this.ctx.board.allowMoves(this.cur < 0 ? START_FEN : this.plies[this.cur].fen, (m) => this.onPracticeMove(m));
+    this.tries = 0;
+    this.greenShapes = [];
+    this.armPractice();
     this.render();
+  }
+
+  private armPractice(): void {
+    this.ctx.board.allowMoves(this.cur < 0 ? START_FEN : this.plies[this.cur].fen, (m) => this.onPracticeMove(m));
   }
 
   private onPracticeMove(m: Move): void {
@@ -111,21 +194,96 @@ export class LinesTab implements Tab {
       this.practiceAdvance();
       return;
     }
+    // Leave the move on the board while the coach explains it (instead of snapping back).
+    this.tries++;
+    const before = this.cur < 0 ? START_FEN : this.plies[this.cur].fen;
+    const gen = ++this.reviewGen;
+    this.card = { phase: 'loading', before, move: m };
+    this.ctx.show(m.after, m);
+    playSound(m);
+    this.render();
+    reviewPlayed(before, m.san, want.move.san)
+      .then((res) => {
+        if (gen !== this.reviewGen) return;
+        if (!res) return this.reviewFailed(before, m);
+        const soft = isSoftAccept(res.review);
+        if (!soft) {
+          this.mistakes++;
+          playSound('error');
+        }
+        this.card = { phase: 'review', before, move: m, result: res, soft };
+        this.ctx.board.setMarks(splitMarks(res.review).after);
+        if (res.score) this.ctx.evalbar.setEval(res.score, before);
+        this.render();
+      })
+      .catch(() => gen === this.reviewGen && this.reviewFailed(before, m));
+  }
+
+  private reviewFailed(before: string, move: Move): void {
     this.mistakes++;
     playSound('error');
-    const fen = this.cur < 0 ? START_FEN : this.plies[this.cur].fen;
-    this.ctx.show(fen, this.plies[this.cur]?.move, [{ orig: m.to as never, brush: 'red' }]);
-    this.hintLevel = Math.max(this.hintLevel, 1);
-    this.render(`Not this line — ${figurine(m.san)} isn't the move here. Try again (hint shown).`);
-    this.showHint();
-    this.ctx.board.allowMoves(fen, (mm) => this.onPracticeMove(mm));
+    this.card = { phase: 'failed', before, move };
+    this.render();
+  }
+
+  /** Back to the position before the deviation, ready for another attempt. */
+  private retry(): void {
+    const c = this.card;
+    if (!c) return;
+    this.player.stop();
+    this.reviewGen++;
+    this.card = undefined;
+    this.ctx.show(c.before, this.plies[this.cur]?.move);
+    this.ctx.board.reveal();
+    this.greenShapes = c.result && (this.hintLevel >= 1 || this.tries >= 2) ? splitMarks(c.result.review).before : [];
+    this.armPractice();
+    this.showMarks();
+    this.render();
+  }
+
+  private showRefutation(): void {
+    const c = this.card;
+    const sans = c?.result?.review.refutation;
+    if (!c || !sans) return;
+    const plies = safeReplay(c.move.after, sans);
+    if (!plies.length) return;
+    const refuting = { plies, idx: -1 };
+    c.refuting = refuting;
+    this.ctx.board.show(c.move.after, c.move);
+    this.ctx.board.reveal();
+    this.render();
+    this.player.start(
+      plies,
+      (i) => {
+        refuting.idx = i;
+        this.ctx.board.play(plies[i].move, plies[i].fen);
+        this.render();
+      },
+      () => this.render(),
+    );
+  }
+
+  private hideRefutation(): void {
+    const c = this.card;
+    if (!c) return;
+    this.player.stop();
+    c.refuting = undefined;
+    this.ctx.board.show(c.move.after, c.move, c.result ? splitMarks(c.result.review).after : undefined);
+    this.render();
+  }
+
+  private hintShapes(): DrawShape[] {
+    const want = this.plies[this.cur + 1]?.move;
+    if (!want || this.hintLevel < 1) return [];
+    return this.hintLevel >= 2 ? [{ orig: want.from, dest: want.to, brush: 'blue' }] : [{ orig: want.from, brush: 'blue' }];
+  }
+
+  private showMarks(): void {
+    this.ctx.board.setMarks([...this.greenShapes, ...this.hintShapes()]);
   }
 
   private showHint(): void {
-    const want = this.plies[this.cur + 1]?.move;
-    if (!want) return;
-    const shapes = this.hintLevel >= 2 ? [{ orig: want.from, dest: want.to, brush: 'blue' }] : [{ orig: want.from, brush: 'blue' }];
-    this.ctx.board.setMarks(shapes as never);
+    this.showMarks();
   }
 
   private practiceDone(): void {
@@ -136,8 +294,12 @@ export class LinesTab implements Tab {
 
   // ---------- render ----------
 
-  private render(error?: string): void {
+  private render(): void {
     clear(this.panel);
+    if (this.sandbox) {
+      this.panel.append(...this.sandbox.view());
+      return;
+    }
     const o = this.ctx.opening;
     const lineIdx = this.lines.indexOf(this.line);
 
@@ -165,7 +327,7 @@ export class LinesTab implements Tab {
 
     const summary = this.line.summary?.length && this.cur < this.branchPly(this.line) + 1 ? h('div', { class: 'callout callout--info' }, bullets(this.line.summary)) : null;
 
-    const body = this.mode === 'watch' ? this.renderWatch() : this.renderPractice(error);
+    const body = this.mode === 'watch' ? this.renderWatch() : this.renderPractice();
 
     const list = renderMoveList(this.plies, this.cur, {
       marked: this.mode === 'watch' ? new Set(this.line.moves.flatMap((s, i) => (s.arrows?.length || s.circles?.length ? [i] : []))) : undefined,
@@ -174,8 +336,9 @@ export class LinesTab implements Tab {
     });
 
     const controls = this.mode === 'watch' ? this.renderControls() : this.renderPracticeControls();
+    const variation = this.mode === 'practice' ? this.renderDeviationVariation() : null;
 
-    this.panel.append(picker, header, summary ?? '', body, list, controls);
+    this.panel.append(picker, header, summary ?? '', body, list, variation ?? '', controls);
   }
 
   private renderWatch(): HTMLElement {
@@ -185,7 +348,7 @@ export class LinesTab implements Tab {
         'div',
         { class: 'coach' },
         coachAvatar(),
-        h('div', { class: 'coach__bubble' }, h('p', null, 'Starting position. Press ', h('kbd', null, '→'), ' or ', h('b', null, 'Next'), ' to play the first move.'), h('p', { class: 'muted' }, 'Arrows show plans and threats. Green = good idea, red = danger, blue = alternative.')),
+        h('div', { class: 'coach__bubble' }, h('p', null, 'Starting position. Press ', h('kbd', null, '→'), ' or ', h('b', null, 'Next'), ' to play the first move.'), h('p', { class: 'muted' }, 'Arrows show plans and threats. Green = good idea, red = danger, blue = alternative.'), h('p', { class: 'muted' }, 'Curious about another move? Play it on the board: the coach explains it.')),
       );
     }
     const p = this.plies[i];
@@ -216,7 +379,8 @@ export class LinesTab implements Tab {
     );
   }
 
-  private renderPractice(error?: string): HTMLElement {
+  private renderPractice(): HTMLElement {
+    if (this.card) return this.renderDeviationCard(this.card);
     const done = this.cur >= this.plies.length - 1;
     const side = this.ctx.opening.side;
     let msg: (string | Node)[];
@@ -224,15 +388,47 @@ export class LinesTab implements Tab {
     if (done) {
       msg = this.mistakes === 0 ? [h('b', null, 'Perfect! '), 'Line completed with no mistakes. Marked as learned.'] : [h('b', null, 'Line complete. '), `${this.mistakes} mistake${this.mistakes > 1 ? 's' : ''} — try again for a clean run.`];
       cls += ' coach__bubble--success';
-    } else if (error) {
-      msg = [error];
-      cls += ' coach__bubble--error';
     } else {
       const next = this.plies[this.cur + 1];
       msg = next.move.color === this.mySide ? [`You are ${side}. Make the next move of this line on the board.`] : ['Opponent is thinking…'];
     }
     const prevNote = this.cur >= 0 ? this.step(this.cur)?.note : undefined;
-    return h('div', { class: 'coach' }, coachAvatar(), h('div', { class: cls }, h('p', null, ...msg), prevNote && !error ? h('p', { class: 'muted small' }, h('b', null, 'Last: ', sanNode(this.plies[this.cur].move.san, this.plies[this.cur].move.color), ' '), prevNote) : null));
+    return h('div', { class: 'coach' }, coachAvatar(), h('div', { class: cls }, h('p', null, ...msg), prevNote ? h('p', { class: 'muted small' }, h('b', null, 'Last: ', sanNode(this.plies[this.cur].move.san, this.plies[this.cur].move.color), ' '), prevNote) : null));
+  }
+
+  private renderDeviationCard(c: DeviationCard): HTMLElement {
+    if (c.phase === 'loading') return coachBubble(coachLoading(!engineWarm()));
+    const book = this.plies[this.cur + 1].move.san;
+    const retry: CardAction = { id: 'retry', label: 'Try again', icon: 'restart', onClick: () => this.retry() };
+    if (c.phase === 'failed' || !c.result) {
+      return coachBubble(coachFallback(`Not the course move: ${figurine(c.move.san)} isn't in this line. The coach engine is unavailable right now.`, [retry]), 'coach__bubble--error');
+    }
+    const review = c.result.review;
+    const explore: CardAction = { id: 'explore', label: 'Explore from here', icon: 'eye', onClick: () => this.startSandbox(this.cur, c.move, c.result) };
+    if (c.refuting) {
+      return coachBubble(coachCard(review, [{ id: 'back', label: 'Back', icon: 'prev', kind: 'primary', onClick: () => this.hideRefutation() }, retry]), `coach__bubble--verdict coach__bubble--${review.verdict}`);
+    }
+    if (c.soft) {
+      const actions: CardAction[] = [{ id: 'retry', kind: 'primary', label: `This course plays ${figurine(book)} — try it`, onClick: () => this.retry() }, explore];
+      return coachBubble(
+        coachCard(review, actions, { headline: 'Also good!', bullets: softAcceptBullets(review, plainMove(c.before, book)) }),
+        `coach__bubble--verdict coach__bubble--${review.verdict}`,
+      );
+    }
+    const actions: CardAction[] = [];
+    if (review.refutation?.length) actions.push({ id: 'refute', label: 'Show refutation', icon: 'play', onClick: () => this.showRefutation() });
+    actions.push({ ...retry, kind: 'primary' }, explore);
+    return coachBubble(coachCard(review, actions), `coach__bubble--verdict coach__bubble--${review.verdict}`);
+  }
+
+  /** Temporary variation under the move list: the move just played plus the refutation shown so far. */
+  private renderDeviationVariation(): HTMLElement | null {
+    const c = this.card;
+    if (!c) return null;
+    const dev: Ply = { move: c.move, fen: c.move.after };
+    const plies = [dev, ...(c.refuting?.plies ?? [])];
+    const upTo = c.refuting ? c.refuting.idx + 1 : 0;
+    return h('div', { class: 'var-wrap' }, h('div', { class: 'var-wrap__label muted small' }, c.refuting ? 'Refutation · temporary line' : 'Your move · not in the course'), renderVariation(plies, c.before, { current: upTo, upTo }));
   }
 
   private renderControls(): HTMLElement {
@@ -258,7 +454,7 @@ export class LinesTab implements Tab {
       'div',
       { class: 'controls' },
       h('button', { class: 'btn btn--ghost btn--sm', type: 'button', onclick: () => this.select(this.line) }, icon('restart'), 'Restart'),
-      !done
+      !done && !this.card
         ? h(
             'button',
             {
@@ -268,6 +464,7 @@ export class LinesTab implements Tab {
                 this.hintLevel = Math.min(2, this.hintLevel + 1);
                 if (this.hintLevel === 2) this.mistakes++;
                 this.showHint();
+                this.render();
               },
             },
             icon('bulb'),
@@ -301,6 +498,7 @@ export class LinesTab implements Tab {
   }
 
   onKey(e: KeyboardEvent): boolean {
+    if (this.sandbox) return this.sandbox.onKey(e);
     if (this.mode !== 'watch') return false;
     const n = this.plies.length;
     switch (e.key) {
@@ -324,6 +522,4 @@ export class LinesTab implements Tab {
   }
 }
 
-export function coachAvatar(): HTMLElement {
-  return h('div', { class: 'coach__avatar', 'aria-hidden': 'true' }, icon('knight'));
-}
+export { coachAvatar };

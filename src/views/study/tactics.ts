@@ -6,9 +6,20 @@ import { progress } from '../../lib/progress';
 import { playSound } from '../../board/sound';
 import type { Tactic } from '../../data/types';
 import type { StudyContext, Tab } from './context';
-import { coachAvatar } from './lines';
+import { coachAvatar, coachBubble, coachCard, coachFallback, coachLoading, type CardAction } from './coachcard';
+import { engineWarm, reviewPlayed, safeReplay, splitMarks, type ReviewResult } from './review';
+import { LinePlayer, renderVariation } from './variation';
+import type { Ply } from '../../chess/line';
 
 type State = 'solving' | 'wrong' | 'solved';
+
+/** Coach card for a wrong first-try move: loading → review (or failed), optionally playing the refutation. */
+interface WrongCard {
+  phase: 'loading' | 'review' | 'failed';
+  move: Move;
+  result?: ReviewResult;
+  refuting?: { plies: Ply[]; idx: number };
+}
 
 /** "Tactics" tab: chess.com-puzzle-style trainer for the opening's typical motifs. */
 export class TacticsTab implements Tab {
@@ -18,7 +29,10 @@ export class TacticsTab implements Tab {
   private step = 0;
   private state: State = 'solving';
   private hint = 0;
-  private wrongSan = '';
+  private wrong?: WrongCard;
+  private lastMove?: Move;
+  private reviewGen = 0;
+  private readonly player = new LinePlayer(700);
 
   constructor(private ctx: StudyContext) {}
 
@@ -31,7 +45,10 @@ export class TacticsTab implements Tab {
     this.load(Math.min(Number(this.ctx.query.get('puzzle') ?? 0), this.ctx.opening.tactics.length - 1));
   }
 
-  unmount(): void {}
+  unmount(): void {
+    this.player.stop();
+    this.reviewGen++;
+  }
 
   private setupFen(t: Tactic): string {
     return t.moves ? fenAfter(splitSan(t.moves)) : t.fen!;
@@ -42,9 +59,13 @@ export class TacticsTab implements Tab {
     this.step = 0;
     this.state = 'solving';
     this.hint = 0;
+    this.wrong = undefined;
+    this.player.stop();
+    this.reviewGen++;
     this.ctx.setQuery({ puzzle: String(i) });
     this.fen = this.setupFen(this.t);
     const lastMove = this.t.moves ? replay(splitSan(this.t.moves)).at(-1)?.move : undefined;
+    this.lastMove = lastMove;
     const turn = this.fen.split(' ')[1] === 'w' ? 'white' : 'black';
     this.ctx.board.orientation = turn;
     this.ctx.evalbar.setOrientation(turn);
@@ -65,6 +86,7 @@ export class TacticsTab implements Tab {
     const isMate = m.san.endsWith('#');
     if (m.san === expected.move.san || (isMate && expected.move.san.endsWith('#'))) {
       this.ctx.play(m, m.after);
+      this.lastMove = m;
       this.fen = m.after;
       this.step++;
       if (this.step >= this.t.solution.length) {
@@ -78,6 +100,7 @@ export class TacticsTab implements Tab {
       window.setTimeout(() => {
         const reply = replay([this.t.solution[this.step]], this.fen)[0];
         this.ctx.play(reply.move, reply.fen);
+        this.lastMove = reply.move;
         this.fen = reply.fen;
         this.step++;
         this.await();
@@ -85,25 +108,98 @@ export class TacticsTab implements Tab {
       }, 600);
       return;
     }
+    // Keep the wrong move on the board and let the coach explain it instead of resetting.
     this.state = 'wrong';
-    this.wrongSan = m.san;
+    const before = this.fen;
+    const gen = ++this.reviewGen;
+    this.wrong = { phase: 'loading', move: m };
     playSound('error');
-    this.ctx.show(this.fen, undefined, [{ orig: m.to as never, brush: 'red' }]);
+    this.ctx.board.show(m.after, m);
     this.render();
-    window.setTimeout(() => {
-      if (this.state !== 'wrong') return;
-      this.state = 'solving';
-      this.ctx.show(this.fen);
-      this.await();
-      this.render();
-    }, 1100);
+    reviewPlayed(before, m.san, expected.move.san)
+      .then((res) => {
+        if (gen !== this.reviewGen || !this.wrong) return;
+        if (!res) return this.reviewFailed(m);
+        this.wrong = { phase: 'review', move: m, result: res };
+        this.ctx.board.setMarks(splitMarks(res.review).after);
+        this.render();
+      })
+      .catch(() => gen === this.reviewGen && this.reviewFailed(m));
+  }
+
+  private reviewFailed(move: Move): void {
+    this.wrong = { phase: 'failed', move };
+    this.render();
+  }
+
+  private retry(): void {
+    this.player.stop();
+    this.reviewGen++;
+    this.wrong = undefined;
+    this.state = 'solving';
+    this.ctx.show(this.fen, this.lastMove);
+    this.ctx.board.reveal();
+    this.await();
+    this.render();
+  }
+
+  private showRefutation(): void {
+    const w = this.wrong;
+    const sans = w?.result?.review.refutation;
+    if (!w || !sans) return;
+    const plies = safeReplay(w.move.after, sans);
+    if (!plies.length) return;
+    const refuting = { plies, idx: -1 };
+    w.refuting = refuting;
+    this.ctx.board.show(w.move.after, w.move);
+    this.ctx.board.reveal();
+    this.render();
+    this.player.start(
+      plies,
+      (i) => {
+        refuting.idx = i;
+        this.ctx.board.play(plies[i].move, plies[i].fen);
+        this.render();
+      },
+      () => this.render(),
+    );
+  }
+
+  private hideRefutation(): void {
+    const w = this.wrong;
+    if (!w) return;
+    this.player.stop();
+    w.refuting = undefined;
+    this.ctx.board.show(w.move.after, w.move, w.result ? splitMarks(w.result.review).after : undefined);
+    this.render();
+  }
+
+  private wrongBubble(w: WrongCard): HTMLElement {
+    if (w.phase === 'loading') return coachBubble(coachLoading(!engineWarm()));
+    const retry: CardAction = { id: 'retry', label: 'Try again', icon: 'restart', kind: 'primary', onClick: () => this.retry() };
+    if (w.phase === 'failed' || !w.result) return coachBubble(coachFallback(`${figurine(w.move.san)} isn't it. The coach engine is unavailable right now.`, [retry]), 'coach__bubble--error');
+    const review = w.result.review;
+    const cls = `coach__bubble--verdict coach__bubble--${review.verdict}`;
+    if (w.refuting) return coachBubble(coachCard(review, [{ id: 'back', label: 'Back', icon: 'prev', kind: 'primary', onClick: () => this.hideRefutation() }, { ...retry, kind: 'ghost' }]), cls);
+    const actions: CardAction[] = [retry];
+    if (review.refutation?.length) actions.unshift({ id: 'refute', label: 'Show refutation', icon: 'play', kind: 'ghost', onClick: () => this.showRefutation() });
+    return coachBubble(coachCard(review, actions), cls);
   }
 
   private showHint(): void {
+    if (this.state === 'wrong') this.retry();
     this.hint = Math.min(2, this.hint + 1);
     const want = replay([this.t.solution[this.step]], this.fen)[0].move;
     this.ctx.board.setMarks((this.hint >= 2 ? [{ orig: want.from, dest: want.to, brush: 'blue' }] : [{ orig: want.from, brush: 'blue' }]) as never);
     this.render();
+  }
+
+  private wrongVariation(): HTMLElement | null {
+    const w = this.wrong;
+    if (!w || w.phase === 'loading') return null;
+    const upTo = w.refuting ? w.refuting.idx + 1 : 0;
+    const plies: Ply[] = [{ move: w.move, fen: w.move.after }, ...(w.refuting?.plies ?? [])];
+    return h('div', { class: 'var-wrap' }, h('div', { class: 'var-wrap__label muted small' }, w.refuting ? 'Refutation · temporary line' : 'Your move'), renderVariation(plies, w.move.before, { current: upTo, upTo }));
   }
 
   private render(): void {
@@ -118,11 +214,12 @@ export class TacticsTab implements Tab {
       o.tactics.map((t, i) => h('button', { class: `puzzle-dot ${i === this.idx ? 'is-active' : ''} ${progress.tacticDone(o.id, i) ? 'is-done' : ''}`, type: 'button', title: t.title, onclick: () => this.load(i) }, progress.tacticDone(o.id, i) ? icon('check') : String(i + 1))),
     );
 
-    let bubble: HTMLElement;
-    if (this.state === 'solved') {
+    let bubble: HTMLElement | undefined;
+    let wrongBlock: HTMLElement | undefined;
+    if (this.state === 'wrong' && this.wrong) {
+      wrongBlock = this.wrongBubble(this.wrong);
+    } else if (this.state === 'solved') {
       bubble = h('div', { class: 'coach__bubble coach__bubble--success' }, h('p', null, h('b', null, 'Solved! '), this.hint >= 2 ? '(with help — try again later for credit)' : ''), bullets(this.t.explain));
-    } else if (this.state === 'wrong') {
-      bubble = h('div', { class: 'coach__bubble coach__bubble--error' }, h('p', null, h('b', null, `${figurine(this.wrongSan)} isn't it. `), 'Try again.'));
     } else {
       bubble = h(
         'div',
@@ -135,7 +232,8 @@ export class TacticsTab implements Tab {
     this.panel.append(
       h('div', { class: 'panel__head' }, h('h2', { class: 'panel__title' }, `Puzzle ${this.idx + 1}/${n}: ${this.t.title}`)),
       dots,
-      h('div', { class: 'coach' }, coachAvatar(), bubble),
+      wrongBlock ?? h('div', { class: 'coach' }, coachAvatar(), bubble),
+      this.wrongVariation() ?? '',
       h(
         'div',
         { class: 'controls' },

@@ -106,14 +106,14 @@ const o: Opening = {
       id: 'nc3-d4',
       name: '2.Nc3 (protect e4)',
       summary: [
-        'White defends e4 instead of taking',
-        'Push past to d4 to gain space and kick the knight',
+        '2.Nc3 is a small inaccuracy: it lets Black keep the d5 pawn (the better move is 2.exd5)',
+        'Punish it with ...d4: kick the knight and gain space, then support d4 with ...e5',
       ],
       moves: [
         { san: 'e4' },
         { san: 'd5' },
-        { san: 'Nc3', note: 'White guards e4 with the knight.' },
-        { san: 'd4', note: 'Push forward and kick the knight.', arrows: ['d5d4', 'd4c3:red'] },
+        { san: 'Nc3', note: 'Inaccuracy: White guards e4 with the knight instead of taking on d5, which is the best move. You can punish it at once.' },
+        { san: 'd4', note: 'Punish it: push forward and kick the knight. White\'s knight has no good square and you gain space.', arrows: ['d5d4', 'd4c3:red'] },
         { san: 'Nce2', note: 'Knight retreats, ready for g3.' },
         { san: 'e5', note: 'Support d4 and grab space.', circles: ['d4', 'e5'] },
         { san: 'Ng3', note: 'Knight heads for f5.', arrows: ['g3f5:blue'] },
@@ -192,11 +192,11 @@ const o: Opening = {
     {
       title: 'Pinned centre pawn',
       moves: 'e4 d5 exd5 Qxd5 Nf3 Bg4 Be2 Nc6 d4 O-O-O Ne5',
-      solution: ['Bxe2', 'Qxe2', 'Nxd4'],
+      solution: ['Bxe2'],
       hint: 'Trade off the defender first. Then count attackers on d4.',
       explain: [
         'Trading bishops pulls White\'s queen to e2',
-        'Now d4 is attacked by queen, rook and knight: the knight takes it and hits the queen and c2',
+        'After Qxe2, d4 is attacked by queen, rook and knight: the knight takes it and hits the queen and c2',
       ],
     },
   ],

@@ -12,11 +12,15 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "e2e": "playwright test",
-    "evals": "tsx scripts/build-evals.ts"
+    "evals": "tsx scripts/build-evals.ts",
+    "audit": "tsx scripts/audit.ts",
+    "coach": "tsx scripts/coach-precompute.ts",
+    "coach:serve": "tsx scripts/coach-serve.ts"
   },
   "dependencies": {
     "chess.js": "^1.4.0",
-    "chessground": "^9.2.1"
+    "chessground": "^9.2.1",
+    "stockfish": "19.0.2"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",
